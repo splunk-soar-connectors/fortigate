@@ -3,7 +3,7 @@
 The asset configuration parameters affect [test connectivity] and all the other actions of the
 application. Below are the explanation and usage of all those parameters.
 
-- **Base URL -** The URL to connect to the Fortigate server.
+- **Base URL -** The HTTPS URL of the FortiGate server.
 - **Username -** The username used for authentication.
 - **Password -** The password used for authentication.
 - **API Key -** The API Key used for authentication.
@@ -17,8 +17,9 @@ application. Below are the explanation and usage of all those parameters.
 
 ## App's Session-Based Authentication Workflow
 
-- **NOTE -** This authentication workflow requires the session-base authentication to be enabled
-  on the Fortigate server environment.
+- This workflow requires FortiOS firmware that supports session cookies from `/logincheck`.
+  Use API token authentication with FortiOS 7.6.3 and later.
+  [Fortinet session authentication guidance](https://community.fortinet.com/fortigate-3/troubleshooting-tip-fortios-v7-6-3-logincheck-no-longer-returns-a-session-cookie-227837)
 - Below are the workflow steps (that are automatically handled) for the authentication mechanism
   in all the actions.
   - The authentication session gets enabled at the beginning of every action's execution by
@@ -56,7 +57,7 @@ application. Below are the explanation and usage of all those parameters.
 - Below are the workflow steps (that are automatically handled) for the authentication mechanism
   in all the actions.
 
-  - The API key is added in the params while making an API call for every action.
+  - The app sends the API key as a bearer token in the Authorization header.
 
 - **NOTE -**
 
@@ -114,9 +115,8 @@ application. Below are the explanation and usage of all those parameters.
     - If address entry is not present on the Fortigate server, it will create an address entry
       named ' **Phantom Addr [ip_address]\_[net_bits]** '. If address entry is present,
       action will search for the address in the destination of the policy specified.
-    - If the destination contains the provided address, the action will return an error. And
-      if no such address is present in the destination, it will configure that particular
-      address entry to the destination thereby successfully blocking the IP.
+    - If the selected address list already contains the address, the action reports that
+      the IP is already blocked. Otherwise, it adds the entry to the policy.
 - ### Unblock IP
   - **<u>Action Parameter</u> - IP**
 
@@ -172,12 +172,13 @@ application. Below are the explanation and usage of all those parameters.
     - This parameter is used to limit the number of policy results. The default value is 100.
       If the limit is not provided, it will fetch by default 100 policy results.
 
+## Make request
+
+Send an HTTP request to the FortiOS API v2 on the configured asset. Enter a relative path such
+as `/cmdb/firewall/policy` and provide query values separately as a JSON object or a query string.
+The action uses the asset's credentials and returns the HTTP status code and response body.
+Inspect `status_code` in the playbook to handle FortiGate HTTP errors.
+
 ## Port Information
 
-The app uses HTTP/ HTTPS protocol for communicating with the Fortigate server. Below are the default
-ports used by Splunk SOAR.
-
-|         Service Name | Transport Protocol | Port |
-|----------------------|--------------------|------|
-|         http | tcp | 80 |
-|         https | tcp | 443 |
+Splunk SOAR connects to FortiGate over HTTPS. The default destination port is 443.
