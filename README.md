@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 2.3.1 <br>
 Product Vendor: Fortinet <br>
 Product Name: FortiGate <br>
-Minimum Product Version: 6.2.1
+Minimum Product Version: 7.0.0
 
 This app supports a variety of containment and investigative actions on the FortiGate Firewall
 
@@ -13,7 +13,7 @@ This app supports a variety of containment and investigative actions on the Fort
 The asset configuration parameters affect [test connectivity] and all the other actions of the
 application. Below are the explanation and usage of all those parameters.
 
-- **Base URL -** The URL to connect to the Fortigate server.
+- **Base URL -** The HTTPS URL of the FortiGate server.
 - **Username -** The username used for authentication.
 - **Password -** The password used for authentication.
 - **API Key -** The API Key used for authentication.
@@ -27,8 +27,9 @@ application. Below are the explanation and usage of all those parameters.
 
 ## App's Session-Based Authentication Workflow
 
-- **NOTE -** This authentication workflow requires the session-base authentication to be enabled
-  on the Fortigate server environment.
+- This workflow requires FortiOS firmware that supports session cookies from `/logincheck`.
+  Use API token authentication with FortiOS 7.6.3 and later.
+  [Fortinet session authentication guidance](https://community.fortinet.com/fortigate-3/troubleshooting-tip-fortios-v7-6-3-logincheck-no-longer-returns-a-session-cookie-227837)
 - Below are the workflow steps (that are automatically handled) for the authentication mechanism
   in all the actions.
   - The authentication session gets enabled at the beginning of every action's execution by
@@ -66,7 +67,7 @@ application. Below are the explanation and usage of all those parameters.
 - Below are the workflow steps (that are automatically handled) for the authentication mechanism
   in all the actions.
 
-  - The API key is added in the params while making an API call for every action.
+  - The app sends the API key as a bearer token in the Authorization header.
 
 - **NOTE -**
 
@@ -124,9 +125,8 @@ application. Below are the explanation and usage of all those parameters.
     - If address entry is not present on the Fortigate server, it will create an address entry
       named ' **Phantom Addr [ip_address]\_[net_bits]** '. If address entry is present,
       action will search for the address in the destination of the policy specified.
-    - If the destination contains the provided address, the action will return an error. And
-      if no such address is present in the destination, it will configure that particular
-      address entry to the destination thereby successfully blocking the IP.
+    - If the selected address list already contains the address, the action reports that
+      the IP is already blocked. Otherwise, it adds the entry to the policy.
 - ### Unblock IP
   - **<u>Action Parameter</u> - IP**
 
@@ -182,15 +182,16 @@ application. Below are the explanation and usage of all those parameters.
     - This parameter is used to limit the number of policy results. The default value is 100.
       If the limit is not provided, it will fetch by default 100 policy results.
 
+## Make request
+
+Send an HTTP request to the FortiOS API v2 on the configured asset. Enter a relative path such
+as `/cmdb/firewall/policy` and provide query values separately as a JSON object or a query string.
+The action uses the asset's credentials and returns the HTTP status code and response body.
+Inspect `status_code` in the playbook to handle FortiGate HTTP errors.
+
 ## Port Information
 
-The app uses HTTP/ HTTPS protocol for communicating with the Fortigate server. Below are the default
-ports used by Splunk SOAR.
-
-|         Service Name | Transport Protocol | Port |
-|----------------------|--------------------|------|
-|         http | tcp | 80 |
-|         https | tcp | 443 |
+Splunk SOAR connects to FortiGate over HTTPS. The default destination port is 443.
 
 ### Configuration variables
 
@@ -198,7 +199,7 @@ This table lists the configuration variables required to operate FortiGate. Thes
 
 VARIABLE | REQUIRED | TYPE | DESCRIPTION
 -------- | -------- | ---- | -----------
-**url** | required | string | Device URL for e.g. https://myforti.contoso.com |
+**url** | required | string | FortiGate HTTPS URL, for example https://myforti.contoso.com |
 **verify_server_cert** | optional | boolean | Verify server certificate |
 **username** | optional | string | Username |
 **password** | optional | password | Password |
@@ -207,17 +208,20 @@ VARIABLE | REQUIRED | TYPE | DESCRIPTION
 
 ### Supported Actions
 
-[test connectivity](#action-test-connectivity) - Validate the asset configuration for connectivity <br>
-[block ip](#action-block-ip) - Block an IP <br>
-[unblock ip](#action-unblock-ip) - Unblock an IP <br>
-[list policies](#action-list-policies) - List configured IPv4 policies
+[test connectivity](#action-test-connectivity) - Validate the asset configuration for connectivity. <br>
+[block ip](#action-block-ip) - Add an IPv4 address to an existing enabled deny policy. <br>
+[unblock ip](#action-unblock-ip) - Remove an IPv4 address from an existing enabled deny policy. <br>
+[list policies](#action-list-policies) - List configured IPv4 policies. <br>
+[make request](#action-make-request) - Send an authenticated API v2 request to the configured FortiGate and return its HTTP status and response body.
 
 ## action: 'test connectivity'
 
-Validate the asset configuration for connectivity
+Validate the asset configuration for connectivity.
 
 Type: **test** <br>
 Read only: **True**
+
+Basic test for app.
 
 #### Action Parameters
 
@@ -225,22 +229,25 @@ No parameters are required for this action
 
 #### Action Output
 
-No Output
+DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
+--------- | ---- | -------- | --------------
+action_result.status | string | | success failure |
+action_result.message | string | | |
+summary.total_objects | numeric | | 1 |
+summary.total_objects_successful | numeric | | 1 |
 
 ## action: 'block ip'
 
-Block an IP
+Add an IPv4 address to an existing enabled deny policy.
 
 Type: **contain** <br>
 Read only: **False**
-
-The action supports the following format for the <b>ip</b> parameter:<ul><li>Simple IP: For example 123.123.123.123</li><li>IP, Subnet mask: 123.123.0.0 255.255.0.0</li><li>CIDR Notation: 123.123.0.0/16</li></ul>This action uses a multistep approach to block IP:<ul><li>Create an address entry named '<b>Phantom Addr [ip_address]\_[net_bits]</b>' if address not present, else directly configure address as the destination.</li><li>Configure the address entered as the <i>destination</i> of the specified <b>policy name if the policy exists. If the policy does not exist, action returns an error- Policy probably does not exist in the given virtual domain.</b>.</li><li>The <b>policy</b> value expected is the IPv4 policy name.</li></ul>The action will fail if:<ul><li>The policy name is not found. The action does not create a policy but edits it.</li><li>Policy action is not a <b>deny</b>.</li><li>Another value other than policy name is given as the <b>policy</b> such as policy ID.</li><li>The policy name is not IPv4 policy.</li></ul>
 
 #### Action Parameters
 
 PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 --------- | -------- | ----------- | ---- | --------
-**ip** | required | IP to block | string | `ip` |
+**ip** | required | IPv4 address, CIDR, or IPv4 address and subnet mask | string | `ip` |
 **address_type** | optional | Address type of IP (source, destination) | string | |
 **policy** | required | IPv4 policy name | string | `fortigate policy` |
 **vdom** | optional | Virtual domain | string | `fortigate vdom` |
@@ -249,31 +256,27 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 
 DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
 --------- | ---- | -------- | --------------
-action_result.parameter.ip | string | `ip` | 2.2.2.2 |
-action_result.parameter.address_type | string | | dstaddr |
-action_result.parameter.policy | string | `fortigate policy` | test policy |
-action_result.status | string | | success failed |
-action_result.parameter.vdom | string | `fortigate vdom` | test vdom |
-action_result.data | string | | |
-action_result.summary | string | | |
+action_result.status | string | | success failure |
 action_result.message | string | | |
+action_result.parameter.ip | string | `ip` | |
+action_result.parameter.address_type | string | | |
+action_result.parameter.policy | string | `fortigate policy` | |
+action_result.parameter.vdom | string | `fortigate vdom` | |
 summary.total_objects | numeric | | 1 |
 summary.total_objects_successful | numeric | | 1 |
 
 ## action: 'unblock ip'
 
-Unblock an IP
+Remove an IPv4 address from an existing enabled deny policy.
 
 Type: **correct** <br>
 Read only: **False**
-
-The action supports the following format for the <b>ip</b> parameter:<ul><li>Simple IP: For example 123.123.123.123</li><li>IP, Subnet mask: 123.123.0.0 255.255.0.0</li><li>CIDR Notation: 123.123.0.0/16</li></ul>This action uses a multistep approach to unblock IP:<ul><li>Re-configure the <b>policy</b> by removing the Address entry from the list of entries in the destination. If the Address entry is not present in the list of entries in the destination, action will return successfully with message- IP is already unblocked.</li><li>The action does <i>not</i> delete the address entry from the system.</li><li>If address entry is not found on the system, action will return an error- Address does not exist.</li><li>If the policy name is not found, action will return an error.</li><li>The action will validate the Address entry name, and therefore will only unblock IPs that are added by the <b>block ip</b> action.</li><li>If the policy name is not IPv4 policy, action will return an error.</li></ul>
 
 #### Action Parameters
 
 PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 --------- | -------- | ----------- | ---- | --------
-**ip** | required | IP to unblock | string | `ip` |
+**ip** | required | IPv4 address, CIDR, or IPv4 address and subnet mask | string | `ip` |
 **address_type** | optional | Address type of IP (source, destination) | string | |
 **policy** | required | IPv4 policy name | string | `fortigate policy` |
 **vdom** | optional | Virtual domain | string | `fortigate vdom` |
@@ -282,20 +285,18 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 
 DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
 --------- | ---- | -------- | --------------
-action_result.parameter.ip | string | `ip` | 2.2.2.2 |
-action_result.parameter.address_type | string | | dstaddr |
-action_result.parameter.policy | string | `fortigate policy` | test policy |
-action_result.status | string | | success failed |
-action_result.parameter.vdom | string | `fortigate vdom` | test vdom |
-action_result.data | string | | |
-action_result.summary | string | | |
+action_result.status | string | | success failure |
 action_result.message | string | | |
+action_result.parameter.ip | string | `ip` | |
+action_result.parameter.address_type | string | | |
+action_result.parameter.policy | string | `fortigate policy` | |
+action_result.parameter.vdom | string | `fortigate vdom` | |
 summary.total_objects | numeric | | 1 |
 summary.total_objects_successful | numeric | | 1 |
 
 ## action: 'list policies'
 
-List configured IPv4 policies
+List configured IPv4 policies.
 
 Type: **investigate** <br>
 Read only: **True**
@@ -311,9 +312,10 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 
 DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
 --------- | ---- | -------- | --------------
-action_result.status | string | | success failed |
-action_result.parameter.limit | numeric | | 5 |
-action_result.parameter.vdom | string | `fortigate vdom` | test vdom |
+action_result.status | string | | success failure |
+action_result.message | string | | |
+action_result.parameter.vdom | string | `fortigate vdom` | |
+action_result.parameter.limit | numeric | | |
 action_result.data.\*.action | string | | deny |
 action_result.data.\*.anti-replay | string | | enable |
 action_result.data.\*.application-list | string | | |
@@ -449,7 +451,45 @@ action_result.data.\*.webproxy-forward-server | string | | |
 action_result.data.\*.webproxy-profile | string | | |
 action_result.data.\*.wsso | string | | enable |
 action_result.summary.total_policies | numeric | | 2 |
-action_result.message | string | | Total policies: 6 |
+summary.total_objects | numeric | | 1 |
+summary.total_objects_successful | numeric | | 1 |
+
+## action: 'make request'
+
+Send an authenticated API v2 request to the configured FortiGate and return its HTTP status and response body.
+
+Type: **generic** <br>
+Read only: **False**
+
+'make request' action for the app. Used to handle arbitrary HTTP requests with the app's asset
+
+#### Action Parameters
+
+PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
+--------- | -------- | ----------- | ---- | --------
+**http_method** | required | The HTTP method to use for the request. | string | |
+**endpoint** | required | Relative FortiOS API v2 path, such as /cmdb/firewall/policy | string | |
+**headers** | optional | The headers to send with the request (JSON object). An example is {'Content-Type': 'application/json'} | string | |
+**query_parameters** | optional | Parameters to append to the URL (JSON object or query string). An example is ?key=value&key2=value2 | string | |
+**body** | optional | The body to send with the request (JSON object). An example is {'key': 'value', 'key2': 'value2'} | string | |
+**timeout** | optional | The timeout for the request in seconds. | numeric | |
+**verify_ssl** | optional | Optionally require TLS verification when it is disabled on the asset. Otherwise uses the asset setting. | boolean | |
+
+#### Action Output
+
+DATA PATH | TYPE | CONTAINS | EXAMPLE VALUES
+--------- | ---- | -------- | --------------
+action_result.status | string | | success failure |
+action_result.message | string | | |
+action_result.parameter.http_method | string | | |
+action_result.parameter.endpoint | string | | |
+action_result.parameter.headers | string | | |
+action_result.parameter.query_parameters | string | | |
+action_result.parameter.body | string | | |
+action_result.parameter.timeout | numeric | | |
+action_result.parameter.verify_ssl | boolean | | |
+action_result.data.\*.status_code | numeric | | 200 404 500 |
+action_result.data.\*.response_body | string | | {"key": "value"} |
 summary.total_objects | numeric | | 1 |
 summary.total_objects_successful | numeric | | 1 |
 
