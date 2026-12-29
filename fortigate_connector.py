@@ -26,7 +26,7 @@ from bs4 import BeautifulSoup, UnicodeDammit
 from phantom.action_result import ActionResult
 from phantom.base_connector import BaseConnector
 
-from fortigate_consts import *
+import fortigate_consts as consts
 
 
 class RetVal(tuple):
@@ -51,14 +51,14 @@ class FortiGateConnector(BaseConnector):
 
         # Dictionary containing message for errors in response of API call
         self._error_resp_dict = {
-            FORTIGATE_REST_RESP_BAD_REQUEST: FORTIGATE_REST_RESP_BAD_REQUEST_MESSAGE,
-            FORTIGATE_REST_RESP_NOT_AUTH: FORTIGATE_REST_RESP_NOT_AUTH_MESSAGE,
-            FORTIGATE_REST_RESP_FORBIDDEN: FORTIGATE_REST_RESP_FORBIDDEN_MESSAGE,
-            FORTIGATE_REST_RESP_NOT_ALLOWED: FORTIGATE_REST_RESP_NOT_ALLOWED_MESSAGE,
-            FORTIGATE_REST_RESP_ENTITY_LARGE: FORTIGATE_REST_RESP_ENTITY_LARGE_MESSAGE,
-            FORTIGATE_REST_RESP_FAIL_DEPENDENCY: FORTIGATE_REST_RESP_FAIL_DEPENDENCY_MESSAGE,
-            FORTIGATE_REST_RESP_INTERNAL_ERROR: FORTIGATE_REST_RESP_INTERNAL_ERROR_MESSAGE,
-            FORTIGATE_REST_RESP_TOO_MANY_REQUESTS: FORTIGATE_REST_RESP_TOO_MANY_REQUESTS_MESSAGE,
+            consts.FORTIGATE_REST_RESP_BAD_REQUEST: consts.FORTIGATE_REST_RESP_BAD_REQUEST_MESSAGE,
+            consts.FORTIGATE_REST_RESP_NOT_AUTH: consts.FORTIGATE_REST_RESP_NOT_AUTH_MESSAGE,
+            consts.FORTIGATE_REST_RESP_FORBIDDEN: consts.FORTIGATE_REST_RESP_FORBIDDEN_MESSAGE,
+            consts.FORTIGATE_REST_RESP_NOT_ALLOWED: consts.FORTIGATE_REST_RESP_NOT_ALLOWED_MESSAGE,
+            consts.FORTIGATE_REST_RESP_ENTITY_LARGE: consts.FORTIGATE_REST_RESP_ENTITY_LARGE_MESSAGE,
+            consts.FORTIGATE_REST_RESP_FAIL_DEPENDENCY: consts.FORTIGATE_REST_RESP_FAIL_DEPENDENCY_MESSAGE,
+            consts.FORTIGATE_REST_RESP_INTERNAL_ERROR: consts.FORTIGATE_REST_RESP_INTERNAL_ERROR_MESSAGE,
+            consts.FORTIGATE_REST_RESP_TOO_MANY_REQUESTS: consts.FORTIGATE_REST_RESP_TOO_MANY_REQUESTS_MESSAGE,
         }
 
         return
@@ -82,18 +82,18 @@ class FortiGateConnector(BaseConnector):
                 "Error occurred while getting the Phantom server's Python major version",
             )
 
-        self._api_username = config.get(FORTIGATE_JSON_USERNAME)
-        self._api_password = config.get(FORTIGATE_JSON_PASSWORD)
-        self._api_key = config.get(FORTIGATE_JSON_API_KEY)
-        self._api_vdom = config.get(FORTIGATE_JSON_VDOM, "")
-        self._verify_server_cert = config.get(FORTIGATE_JSON_VERIFY_SERVER_CERT, True)
+        self._api_username = config.get(consts.FORTIGATE_JSON_USERNAME)
+        self._api_password = config.get(consts.FORTIGATE_JSON_PASSWORD)
+        self._api_key = config.get(consts.FORTIGATE_JSON_API_KEY)
+        self._api_vdom = config.get(consts.FORTIGATE_JSON_VDOM, "")
+        self._verify_server_cert = config.get(consts.FORTIGATE_JSON_VERIFY_SERVER_CERT, True)
         self.set_validator("ip", self._is_ip)
 
-        self._device = config[FORTIGATE_JSON_URL]
+        self._device = config[consts.FORTIGATE_JSON_URL]
 
         # Either password or API Key must be provided
         if not self._api_key and (not self._api_username or not self._api_password):
-            return self.set_status(phantom.APP_ERROR, FORTIGATE_ERROR_REQUIRED_CONFIG_PARAMS)
+            return self.set_status(phantom.APP_ERROR, consts.FORTIGATE_ERROR_REQUIRED_CONFIG_PARAMS)
 
         # removing single occurence of trailing back-slash or forward-slash
         if self._device.endswith("/"):
@@ -134,7 +134,7 @@ class FortiGateConnector(BaseConnector):
         """
 
         error_code = None
-        error_message = ERROR_MESSAGE_UNAVAILABLE
+        error_message = consts.ERROR_MESSAGE_UNAVAILABLE
 
         self.error_print("Error occurred.", e)
 
@@ -169,22 +169,23 @@ class FortiGateConnector(BaseConnector):
             try:
                 if not float(parameter).is_integer():
                     return action_result.set_status(
-                        phantom.APP_ERROR, FORTIGATE_VALID_INT_MESSAGE.format(param=key)
+                        phantom.APP_ERROR, consts.FORTIGATE_VALID_INT_MESSAGE.format(param=key)
                     ), None
 
                 parameter = int(parameter)
             except Exception:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_VALID_INT_MESSAGE.format(param=key)
+                    phantom.APP_ERROR, consts.FORTIGATE_VALID_INT_MESSAGE.format(param=key)
                 ), None
 
             if parameter < 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_NON_NEG_INT_MESSAGE.format(param=key)
+                    phantom.APP_ERROR, consts.FORTIGATE_NON_NEG_INT_MESSAGE.format(param=key)
                 ), None
             if not allow_zero and parameter == 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_NON_NEG_NON_ZERO_INT_MESSAGE.format(param=key)
+                    phantom.APP_ERROR,
+                    consts.FORTIGATE_NON_NEG_NON_ZERO_INT_MESSAGE.format(param=key),
                 ), None
 
         return phantom.APP_SUCCESS, parameter
@@ -294,7 +295,7 @@ class FortiGateConnector(BaseConnector):
         skip = 0
 
         # Define per page limit
-        page_limit = FORTIGATE_PER_PAGE_DEFAULT_LIMIT
+        page_limit = consts.FORTIGATE_PER_PAGE_DEFAULT_LIMIT
 
         if limit and limit <= page_limit:
             page_limit = limit
@@ -312,14 +313,14 @@ class FortiGateConnector(BaseConnector):
 
             if not response:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+                    phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
                 ), None
 
             # If resource not found, its a failure
             if response.get("resource_not_available"):
-                self.debug_print(FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE)
+                self.debug_print(consts.FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE)
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE
+                    phantom.APP_ERROR, consts.FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE
                 ), None
 
             # Fetch data from response
@@ -339,7 +340,7 @@ class FortiGateConnector(BaseConnector):
                 self.debug_print("Fetched all data and fetched results list is empty and not None")
                 break
 
-            skip += FORTIGATE_PER_PAGE_DEFAULT_LIMIT
+            skip += consts.FORTIGATE_PER_PAGE_DEFAULT_LIMIT
 
         # Return success with total reports
         return phantom.APP_SUCCESS, total_results
@@ -389,7 +390,8 @@ class FortiGateConnector(BaseConnector):
 
         return RetVal(
             action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_ERROR_EMPTY_RESPONSE.format(code=response.status_code)
+                phantom.APP_ERROR,
+                consts.FORTIGATE_ERROR_EMPTY_RESPONSE.format(code=response.status_code),
             ),
             None,
         )
@@ -418,7 +420,7 @@ class FortiGateConnector(BaseConnector):
             split_lines = [x.strip() for x in split_lines if x.strip()]
             error_text = "\n".join(split_lines)
         except Exception:
-            error_text = FORTIGATE_UNABLE_TO_PARSE_ERROR_DETAIL
+            error_text = consts.FORTIGATE_UNABLE_TO_PARSE_ERROR_DETAIL
 
         if not error_text:
             error_text = "Empty response and no information received"
@@ -444,14 +446,16 @@ class FortiGateConnector(BaseConnector):
             return RetVal(
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    FORTIGATE_ERROR_UNABLE_TO_PARSE_JSON_RESPONSE.format(error=error_message),
+                    consts.FORTIGATE_ERROR_UNABLE_TO_PARSE_JSON_RESPONSE.format(
+                        error=error_message
+                    ),
                 ),
                 None,
             )
 
         if status_code in self._error_resp_dict:
             self.debug_print(
-                FORTIGATE_ERROR_FROM_SERVER.format(
+                consts.FORTIGATE_ERROR_FROM_SERVER.format(
                     status=status_code, detail=self._error_resp_dict[status_code]
                 )
             )
@@ -460,14 +464,14 @@ class FortiGateConnector(BaseConnector):
             return RetVal(
                 action_result.set_status(
                     phantom.APP_ERROR,
-                    FORTIGATE_ERROR_FROM_SERVER.format(
+                    consts.FORTIGATE_ERROR_FROM_SERVER.format(
                         status=status_code, detail=self._error_resp_dict[status_code]
                     ),
                 ),
                 resp_json,
             )
 
-        if status_code == FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND:
+        if status_code == consts.FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND:
             return phantom.APP_SUCCESS, {"resource_not_available": True}
 
         # Please specify the status codes here
@@ -492,8 +496,8 @@ class FortiGateConnector(BaseConnector):
         else:
             # All other response codes from Rest call are failures
             # The HTTP response does not return error message in case of unknown error code
-            message = FORTIGATE_ERROR_FROM_SERVER.format(
-                status=status_code, detail=FORTIGATE_REST_RESP_OTHER_ERROR_MESSAGE
+            message = consts.FORTIGATE_ERROR_FROM_SERVER.format(
+                status=status_code, detail=consts.FORTIGATE_REST_RESP_OTHER_ERROR_MESSAGE
             )
 
         return RetVal(action_result.set_status(phantom.APP_ERROR, message), None)
@@ -518,16 +522,16 @@ class FortiGateConnector(BaseConnector):
                 getattr(requests, method) if self._api_key else getattr(self._sess_obj, method)
             )
         except Exception:
-            self.debug_print(FORTIGATE_ERROR_API_UNSUPPORTED_METHOD.format(method=method))
+            self.debug_print(consts.FORTIGATE_ERROR_API_UNSUPPORTED_METHOD.format(method=method))
             # set the action_result status to error, the handler function
             # will most probably return as is
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_ERROR_API_UNSUPPORTED_METHOD, method=str(method)
+                phantom.APP_ERROR, consts.FORTIGATE_ERROR_API_UNSUPPORTED_METHOD, method=str(method)
             ), rest_res
 
         try:
-            url = f"{host}{FORTIGATE_BASE_URL}{endpoint}"
-            if endpoint == FORTIGATE_LOGIN:
+            url = f"{host}{consts.FORTIGATE_BASE_URL}{endpoint}"
+            if endpoint == consts.FORTIGATE_LOGIN:
                 url = f"{host}{endpoint}"
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
@@ -559,13 +563,13 @@ class FortiGateConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
 
         # fetch vdom
-        vdom = param.get(FORTIGATE_JSON_VDOM, "")
+        vdom = param.get(consts.FORTIGATE_JSON_VDOM, "")
         if not vdom and self._api_vdom:
             vdom = self._api_vdom
 
         # fetch limit
         ret_val, limit = self._validate_integer(
-            action_result, param.get("limit", FORTIGATE_PER_PAGE_DEFAULT_LIMIT), "limit"
+            action_result, param.get("limit", consts.FORTIGATE_PER_PAGE_DEFAULT_LIMIT), "limit"
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
@@ -587,7 +591,7 @@ class FortiGateConnector(BaseConnector):
 
         # get list of policies
         ret_val, policies = self._paginator(
-            action_result, FORTIGATE_LIST_POLICIES, limit=limit, params=param
+            action_result, consts.FORTIGATE_LIST_POLICIES, limit=limit, params=param
         )
 
         # Something went wrong
@@ -609,7 +613,7 @@ class FortiGateConnector(BaseConnector):
         """
 
         action_result = self.add_action_result(ActionResult(dict(param)))
-        self.save_progress(FORTIGATE_TEST_CONNECTIVITY_MESSAGE)
+        self.save_progress(consts.FORTIGATE_TEST_CONNECTIVITY_MESSAGE)
         self.save_progress(f"Configured URL: {self._device}")
         self.save_progress("connectiing via bearer token")
         if not self._api_key:
@@ -624,14 +628,14 @@ class FortiGateConnector(BaseConnector):
                     phantom.is_ip(self._device) or self._is_ipv6(self._device)
                 ):
                     # The failure could be due to IP provided in URL instead of hostname
-                    self.save_progress(FORTIGATE_TEST_WARN_MESSAGE)
+                    self.save_progress(consts.FORTIGATE_TEST_WARN_MESSAGE)
 
                 return action_result.get_status()
 
-        self.save_progress(FORTIGATE_TEST_ENDPOINT_MESSAGE)
+        self.save_progress(consts.FORTIGATE_TEST_ENDPOINT_MESSAGE)
 
         # Querying endpoint to check connection to device
-        status, response = self._make_rest_call(FORTIGATE_BLOCKED_IPS, action_result)
+        status, response = self._make_rest_call(consts.FORTIGATE_BLOCKED_IPS, action_result)
 
         if phantom.is_fail(status):
             self.save_progress("Test Connectivity Failed")
@@ -643,15 +647,17 @@ class FortiGateConnector(BaseConnector):
                 and (phantom.is_ip(self._device) or self._is_ipv6(self._device))
             ):
                 # The failure could be due to IP provided in URL instead of hostname
-                self.save_progress(FORTIGATE_TEST_WARN_MESSAGE)
+                self.save_progress(consts.FORTIGATE_TEST_WARN_MESSAGE)
 
             return action_result.get_status()
 
         if not response:
             self.save_progress("Test Connectivity Failed")
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+            )
 
-        self.save_progress(FORTIGATE_TEST_CONNECTIVITY_SUCCESS)
+        self.save_progress(consts.FORTIGATE_TEST_CONNECTIVITY_SUCCESS)
         return action_result.set_status(phantom.APP_SUCCESS)
 
     # Block IP address
@@ -683,7 +689,7 @@ class FortiGateConnector(BaseConnector):
             )
 
         # Ensure valid address type
-        if address_type not in [FORTIGATE_SRCADDR_TYPE, FORTIGATE_DSTADDR_TYPE]:
+        if address_type not in [consts.FORTIGATE_SRCADDR_TYPE, consts.FORTIGATE_DSTADDR_TYPE]:
             return action_result.set_status(
                 phantom.APP_ERROR,
                 f"Invalid address type '{address_type}', should be 'srcaddr' or 'dstaddr'",
@@ -707,7 +713,7 @@ class FortiGateConnector(BaseConnector):
 
             # Create Address Entry Phantom Addr {ip}
             add_addr_status, response = self._make_rest_call(
-                FORTIGATE_ADD_ADDRESS,
+                consts.FORTIGATE_ADD_ADDRESS,
                 action_result,
                 data=json.dumps(address_create_params),
                 method="post",
@@ -722,7 +728,7 @@ class FortiGateConnector(BaseConnector):
 
             if not response:
                 return action_result.set_status(
-                    phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+                    phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
                 )
 
         # To get policy id from policy name
@@ -741,7 +747,9 @@ class FortiGateConnector(BaseConnector):
 
         # If address already blocked
         if address_blocked:
-            return action_result.set_status(phantom.APP_SUCCESS, FORTIGATE_IP_ALREADY_BLOCKED)
+            return action_result.set_status(
+                phantom.APP_SUCCESS, consts.FORTIGATE_IP_ALREADY_BLOCKED
+            )
 
         param = dict()
         if vdom:
@@ -752,7 +760,7 @@ class FortiGateConnector(BaseConnector):
         # Block the address
         # Add the address entry to policy's destination
         status, response = self._make_rest_call(
-            FORTIGATE_BLOCK_IP.format(policy_id=policy_id, address_type=address_type),
+            consts.FORTIGATE_BLOCK_IP.format(policy_id=policy_id, address_type=address_type),
             action_result,
             data=json.dumps(block_params),
             method="post",
@@ -763,7 +771,9 @@ class FortiGateConnector(BaseConnector):
             return action_result.get_status()
 
         if not response:
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+            )
 
         addr_status, address_blocked = self._is_address_blocked(
             ip_addr_obj_name, address_type, policy_id, vdom, action_result
@@ -775,7 +785,7 @@ class FortiGateConnector(BaseConnector):
                 phantom.APP_ERROR, "FortiGate did not add the address to the deny policy"
             )
 
-        return action_result.set_status(phantom.APP_SUCCESS, FORTIGATE_IP_BLOCKED)
+        return action_result.set_status(phantom.APP_SUCCESS, consts.FORTIGATE_IP_BLOCKED)
 
     # Unblock IP address
     def _unblock_ip(self, param):
@@ -798,7 +808,7 @@ class FortiGateConnector(BaseConnector):
             )
 
         # Ensure valid address type
-        if address_type not in [FORTIGATE_SRCADDR_TYPE, FORTIGATE_DSTADDR_TYPE]:
+        if address_type not in [consts.FORTIGATE_SRCADDR_TYPE, consts.FORTIGATE_DSTADDR_TYPE]:
             return action_result.set_status(
                 phantom.APP_ERROR,
                 f"Invalid address type '{address_type}', should be 'srcaddr' or 'dstaddr'",
@@ -821,8 +831,10 @@ class FortiGateConnector(BaseConnector):
 
         # Check if address does not exist
         if not addr_availability:
-            self.debug_print(FORTIGATE_ADDRESS_NOT_AVAILABLE)
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_ADDRESS_NOT_AVAILABLE)
+            self.debug_print(consts.FORTIGATE_ADDRESS_NOT_AVAILABLE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_ADDRESS_NOT_AVAILABLE
+            )
 
         param = dict()
         if vdom:
@@ -832,7 +844,7 @@ class FortiGateConnector(BaseConnector):
 
         # Check if address entry is configured in destination of policy
         addr_status, addr_resp = self._make_rest_call(
-            FORTIGATE_GET_BLOCKED_IP.format(
+            consts.FORTIGATE_GET_BLOCKED_IP.format(
                 policy_id=policy_id, address_type=address_type, ip=ip_addr_obj_name
             ),
             action_result,
@@ -843,13 +855,17 @@ class FortiGateConnector(BaseConnector):
             return action_result.get_status()
 
         if not addr_resp:
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+            )
 
         # If resource not available, indicates that address entry is
         # not configured in policy as destination
         if addr_resp.get("resource_not_available"):
-            self.debug_print(FORTIGATE_IP_ALREADY_UNBLOCKED)
-            return action_result.set_status(phantom.APP_SUCCESS, FORTIGATE_IP_ALREADY_UNBLOCKED)
+            self.debug_print(consts.FORTIGATE_IP_ALREADY_UNBLOCKED)
+            return action_result.set_status(
+                phantom.APP_SUCCESS, consts.FORTIGATE_IP_ALREADY_UNBLOCKED
+            )
 
         param = dict()
         if vdom:
@@ -859,7 +875,7 @@ class FortiGateConnector(BaseConnector):
 
         # Unblock an IP
         status, response = self._make_rest_call(
-            FORTIGATE_GET_BLOCKED_IP.format(
+            consts.FORTIGATE_GET_BLOCKED_IP.format(
                 policy_id=policy_id, address_type=address_type, ip=ip_addr_obj_name
             ),
             action_result,
@@ -871,7 +887,9 @@ class FortiGateConnector(BaseConnector):
             return action_result.get_status()
 
         if not response:
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+            )
 
         addr_status, address_blocked = self._is_address_blocked(
             ip_addr_obj_name, address_type, policy_id, vdom, action_result
@@ -884,7 +902,7 @@ class FortiGateConnector(BaseConnector):
             )
 
         # Blocked Successfully
-        return action_result.set_status(phantom.APP_SUCCESS, FORTIGATE_IP_UNBLOCKED)
+        return action_result.set_status(phantom.APP_SUCCESS, consts.FORTIGATE_IP_UNBLOCKED)
 
     # Function used to Logging to FortiGate Device
     def _login(self, action_result):
@@ -893,7 +911,7 @@ class FortiGateConnector(BaseConnector):
         # Initializing session object which would be used for subsequent API calls
         self._sess_obj = requests.session()
         status, response = self._make_rest_call(
-            FORTIGATE_LOGIN, action_result, data=credential_data, method="post"
+            consts.FORTIGATE_LOGIN, action_result, data=credential_data, method="post"
         )
 
         # Something went wrong
@@ -906,7 +924,7 @@ class FortiGateConnector(BaseConnector):
                 {"X-CSRFTOKEN": self._sess_obj.cookies["ccsrftoken"][1:-1]}
             )
         except Exception:
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_X_CSRFTOKEN_ERROR)
+            return action_result.set_status(phantom.APP_ERROR, consts.FORTIGATE_X_CSRFTOKEN_ERROR)
 
         return phantom.APP_SUCCESS
 
@@ -919,7 +937,7 @@ class FortiGateConnector(BaseConnector):
         credential_data = {"username": self._api_username, "secretkey": self._api_password}
 
         status, response = self._make_rest_call(
-            FORTIGATE_LOGOUT, action_result, data=credential_data, method="post"
+            consts.FORTIGATE_LOGOUT, action_result, data=credential_data, method="post"
         )
 
         # Something went wrong
@@ -931,13 +949,13 @@ class FortiGateConnector(BaseConnector):
     # To get input parameters
     def _get_params(self, param):
         # Mandatory input parameter
-        ip_addr = param[FORTIGATE_JSON_IP]
-        policy = param[FORTIGATE_JSON_POLICY]
+        ip_addr = param[consts.FORTIGATE_JSON_IP]
+        policy = param[consts.FORTIGATE_JSON_POLICY]
 
         # Need to check if exists due to existing playbook actions without the param (original dstaddr default)
-        address_type = param.get(FORTIGATE_JSON_ADDRESS_TYPE, FORTIGATE_DSTADDR_TYPE)
+        address_type = param.get(consts.FORTIGATE_JSON_ADDRESS_TYPE, consts.FORTIGATE_DSTADDR_TYPE)
 
-        vdom = param.get(FORTIGATE_JSON_VDOM, "")
+        vdom = param.get(consts.FORTIGATE_JSON_VDOM, "")
 
         if not vdom and self._api_vdom:
             vdom = self._api_vdom
@@ -949,12 +967,12 @@ class FortiGateConnector(BaseConnector):
         ip_addr_obj_name = f"Phantom Addr {ip}_{net_size}"
 
         address_create_params = {
-            FORTIGATE_JSON_NAME: ip_addr_obj_name,
-            FORTIGATE_JSON_TYPE: FORTIGATE_JSON_IP_MASK,
-            FORTIGATE_JSON_SUBNET: f"{ip} {net_mask}",
+            consts.FORTIGATE_JSON_NAME: ip_addr_obj_name,
+            consts.FORTIGATE_JSON_TYPE: consts.FORTIGATE_JSON_IP_MASK,
+            consts.FORTIGATE_JSON_SUBNET: f"{ip} {net_mask}",
         }
 
-        block_params = {FORTIGATE_JSON_NAME: ip_addr_obj_name}
+        block_params = {consts.FORTIGATE_JSON_NAME: ip_addr_obj_name}
 
         return ip_addr_obj_name, address_type, policy, address_create_params, block_params, vdom
 
@@ -973,7 +991,7 @@ class FortiGateConnector(BaseConnector):
 
         # Get the list of policies available in device
         ret_code, json_resp = self._make_rest_call(
-            FORTIGATE_GET_POLICY, action_result, params=param
+            consts.FORTIGATE_GET_POLICY, action_result, params=param
         )
 
         # Something went wrong
@@ -982,13 +1000,13 @@ class FortiGateConnector(BaseConnector):
 
         if not json_resp:
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
             ), None
 
         # If resource not available its a failure
         if json_resp.get("resource_not_available"):
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE
+                phantom.APP_ERROR, consts.FORTIGATE_REST_RESP_RESOURCE_NOT_FOUND_MESSAGE
             ), policy_id
 
         # Get the list of policies
@@ -996,9 +1014,9 @@ class FortiGateConnector(BaseConnector):
 
         # If result is blank or more than one policies exist with same name then return error
         if len(policies) != 1:
-            self.debug_print(FORTIGATE_INVALID_POLICIES.format(vdom=vdom))
+            self.debug_print(consts.FORTIGATE_INVALID_POLICIES.format(vdom=vdom))
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_INVALID_POLICIES.format(vdom=vdom)
+                phantom.APP_ERROR, consts.FORTIGATE_INVALID_POLICIES.format(vdom=vdom)
             ), policy_id
 
         policy = policies[0]
@@ -1013,8 +1031,10 @@ class FortiGateConnector(BaseConnector):
         # Check if policy does not have action deny, return error
         # Sure that only one policy exist
         if policy.get("action") != "deny":
-            self.debug_print(FORTIGATE_INVALID_POLICY_DENY)
-            return action_result.set_status(phantom.APP_ERROR, FORTIGATE_INVALID_POLICY_DENY), None
+            self.debug_print(consts.FORTIGATE_INVALID_POLICY_DENY)
+            return action_result.set_status(
+                phantom.APP_ERROR, consts.FORTIGATE_INVALID_POLICY_DENY
+            ), None
 
         if policy.get("status") != "enable":
             return action_result.set_status(
@@ -1034,14 +1054,14 @@ class FortiGateConnector(BaseConnector):
 
         # Rest call to get the list of Addresses with name Phantom Addr {ip}
         ret_code, json_resp = self._make_rest_call(
-            FORTIGATE_GET_ADDRESSES.format(ip=ip_addr_obj_name), action_result, params=param
+            consts.FORTIGATE_GET_ADDRESSES.format(ip=ip_addr_obj_name), action_result, params=param
         )
         if phantom.is_fail(ret_code):
             return action_result.get_status(), None
 
         if not json_resp:
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
             ), None
 
         # Check is address is not available
@@ -1061,7 +1081,7 @@ class FortiGateConnector(BaseConnector):
             param = None
 
         ret_code, json_resp = self._make_rest_call(
-            FORTIGATE_GET_BLOCKED_IP.format(
+            consts.FORTIGATE_GET_BLOCKED_IP.format(
                 policy_id=policy_id, address_type=address_type, ip=ip_addr_obj_name
             ),
             action_result,
@@ -1074,7 +1094,7 @@ class FortiGateConnector(BaseConnector):
 
         if not json_resp:
             return action_result.set_status(
-                phantom.APP_ERROR, FORTIGATE_UNEXPECTED_SERVER_RESPONSE
+                phantom.APP_ERROR, consts.FORTIGATE_UNEXPECTED_SERVER_RESPONSE
             ), None
 
         # Check if resource not available, its an failure scenario
