@@ -611,7 +611,7 @@ class FortiGateConnector(BaseConnector):
         action_result = self.add_action_result(ActionResult(dict(param)))
         self.save_progress(FORTIGATE_TEST_CONNECTIVITY_MESSAGE)
         self.save_progress(f"Configured URL: {self._device}")
-        self.save_progress(f"connectiing via bearer token")
+        self.save_progress("connectiing via bearer token")
         if not self._api_key:
             ret_val = self._login(action_result)
 
