@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 2.3.1 <br>
 Product Vendor: Fortinet <br>
 Product Name: FortiGate <br>
-Minimum Product Version: 6.2.1
+Minimum Product Version: 7.0.0
 
 This app supports a variety of containment and investigative actions on the FortiGate Firewall
 

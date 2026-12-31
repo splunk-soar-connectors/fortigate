@@ -12,8 +12,8 @@
     "product_vendor": "Fortinet",
     "product_name": "FortiGate",
     "product_version_regex": ".*",
-    "min_phantom_version": "6.2.1",
-    "python_version": "3.9, 3.13",
+    "min_phantom_version": "7.0.0",
+    "python_version": "3.13",
     "fips_compliant": true,
     "latest_tested_versions": [
         "On-premise v6.2.3 build1066 (GA)"
@@ -1245,9 +1245,6 @@
             ]
         }
     ],
-    "pip39_dependencies": {
-        "wheel": []
-    },
     "pip313_dependencies": {
         "wheel": []
     }
