@@ -255,9 +255,8 @@ class FortiGateConnector(BaseConnector):
         )
 
         # Validate subnet
-        if net_mask:
-            if not reg_exp.match(net_mask):
-                return False
+        if net_mask and (not reg_exp.match(net_mask)):
+            return False
 
         if net_size:
             try:
