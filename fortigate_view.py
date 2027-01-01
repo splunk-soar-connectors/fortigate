@@ -1,4 +1,4 @@
-# File: fortigate_view.py
+# This source file is fortigate_view.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #

@@ -1,4 +1,4 @@
-# File: fortigate_connector.py
+# This source file is fortigate_connector.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #
@@ -620,7 +620,6 @@ class FortiGateConnector(BaseConnector):
 
             if phantom.is_fail(ret_val):
                 self.save_progress("Test Connectivity Failed")
-                # return action_result.get_status()
 
                 # If SSL is enabled and URL configuration has IP address
                 if self._verify_server_cert and (
